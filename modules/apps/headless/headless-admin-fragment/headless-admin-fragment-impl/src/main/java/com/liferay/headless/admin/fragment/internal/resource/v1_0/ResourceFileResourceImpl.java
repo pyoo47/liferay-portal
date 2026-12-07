@@ -17,6 +17,7 @@ import com.liferay.fragment.constants.FragmentConstants;
 import com.liferay.fragment.model.FragmentCollection;
 import com.liferay.fragment.service.FragmentCollectionLocalService;
 import com.liferay.fragment.service.FragmentCollectionService;
+import com.liferay.fragment.util.FragmentCollectionUtil;
 import com.liferay.friendly.url.service.FriendlyURLEntryLocalService;
 import com.liferay.headless.admin.fragment.dto.v1_0.FileURLReference;
 import com.liferay.headless.admin.fragment.dto.v1_0.ResourceFile;
@@ -353,7 +354,7 @@ public class ResourceFileResourceImpl extends BaseResourceFileResourceImpl {
 			fileEntry.getFolderId());
 
 		FragmentCollection fragmentCollection =
-			FragmentSetUtil.getFragmentCollection(dlFolder);
+			FragmentCollectionUtil.getFragmentCollection(dlFolder);
 
 		if (fragmentCollection == null) {
 			throw new NoSuchFileEntryException(

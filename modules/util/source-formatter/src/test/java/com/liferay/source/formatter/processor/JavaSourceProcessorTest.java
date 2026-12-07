@@ -1035,6 +1035,41 @@ public class JavaSourceProcessorTest extends BaseSourceProcessorTestCase {
 	}
 
 	@Test
+	public void testOSGiCommands() throws Exception {
+		String message =
+			"Class declaring \"osgi.command.function\" or " +
+				"\"osgi.command.scope\" property should implement " +
+					"\"OSGiCommands\"";
+
+		test("OSGiCommandsMissingImplementation.testjava", message, 15);
+		test("OSGiCommandsMissingImplementationConstant.testjava", message, 13);
+
+		String serviceTypeMessage =
+			"Register services with \"osgi.command.function\" or " +
+				"\"osgi.command.scope\" property as \"OSGiCommands.class\"";
+
+		test(
+			SourceProcessorTestParameters.create(
+				"OSGiCommandsRegisterService.testjava"
+			).addExpectedMessage(
+				serviceTypeMessage, 29
+			).addExpectedMessage(
+				serviceTypeMessage, 43
+			));
+
+		test(
+			SourceProcessorTestParameters.create(
+				"osgi/commands/SampleOSGiCommands.testjava"
+			).addExpectedMessage(
+				"Missing a public method for implementing \"list\"", 15
+			).addExpectedMessage(
+				"Name of public method in *OSGiCommands class should be the " +
+					"value of \"osgi.command.function\" property",
+				29
+			));
+	}
+
+	@Test
 	public void testPackageName() throws Exception {
 		test(
 			"PackageName.testjava",
@@ -1398,6 +1433,10 @@ public class JavaSourceProcessorTest extends BaseSourceProcessorTestCase {
 					"line \"41\", where its elements are last used",
 				35
 			).addExpectedMessage(
+				"Move the size assertion of \"actions\" at line \"47\" after " +
+					"line \"49\", where its elements are last used",
+				47
+			).addExpectedMessage(
 				"Move the size assertion of \"values\" at line \"53\" after " +
 					"line \"58\", where its elements are last used",
 				53
@@ -1450,6 +1489,14 @@ public class JavaSourceProcessorTest extends BaseSourceProcessorTestCase {
 				"Move the size assertion of \"filters\" at line \"189\" " +
 					"after line \"191\", where its elements are last used",
 				189
+			).addExpectedMessage(
+				"Move the size assertion of \"values\" at line \"195\" after " +
+					"line \"199\", where its elements are last used",
+				195
+			).addExpectedMessage(
+				"Move the size assertion of \"names\" at line \"207\" after " +
+					"line \"211\", where its elements are last used",
+				207
 			));
 	}
 

@@ -41,7 +41,9 @@ public class SizeAssertionOrderCheck extends BaseCheck {
 
 		String variableName = _getSizeVariableName(detailAST);
 
-		if (variableName == null) {
+		if ((variableName == null) ||
+			Character.isUpperCase(variableName.charAt(0))) {
+
 			return;
 		}
 
@@ -57,6 +59,16 @@ public class SizeAssertionOrderCheck extends BaseCheck {
 			detailAST, _MSG_MOVE_SIZE_ASSERTION, variableName,
 			String.valueOf(getStartLineNumber(parentDetailAST)),
 			String.valueOf(lastLineNumber));
+	}
+
+	private DetailAST _getAssignedValueDetailAST(DetailAST detailAST) {
+		if (detailAST.getType() == TokenTypes.VARIABLE_DEF) {
+			return detailAST.findFirstToken(TokenTypes.ASSIGN);
+		}
+
+		DetailAST assignDetailAST = detailAST.getFirstChild();
+
+		return assignDetailAST.getLastChild();
 	}
 
 	private String _getAssignedVariableName(DetailAST detailAST) {
@@ -105,8 +117,25 @@ public class SizeAssertionOrderCheck extends BaseCheck {
 				break;
 			}
 
-			boolean usesElements = _usesElements(
-				childDetailAST, variableName, elementVariableNames);
+			String assignedVariableName = _getAssignedVariableName(
+				childDetailAST);
+
+			DetailAST valueDetailAST = childDetailAST;
+
+			if (assignedVariableName != null) {
+				valueDetailAST = _getAssignedValueDetailAST(childDetailAST);
+			}
+
+			boolean usesElements = false;
+
+			if (valueDetailAST != null) {
+				usesElements = _usesElements(
+					valueDetailAST, variableName, elementVariableNames);
+			}
+
+			if ((assignedVariableName != null) && !usesElements) {
+				elementVariableNames.remove(assignedVariableName);
+			}
 
 			if (usesElements) {
 				if (afterAssertion) {
@@ -117,11 +146,8 @@ public class SizeAssertionOrderCheck extends BaseCheck {
 					lastLineNumber = getEndLineNumber(childDetailAST);
 				}
 
-				String elementVariableName = _getAssignedVariableName(
-					childDetailAST);
-
-				if (elementVariableName != null) {
-					elementVariableNames.add(elementVariableName);
+				if (assignedVariableName != null) {
+					elementVariableNames.add(assignedVariableName);
 				}
 			}
 			else if (afterAssertion &&
@@ -172,6 +198,17 @@ public class SizeAssertionOrderCheck extends BaseCheck {
 		}
 
 		return null;
+	}
+
+	private List<DetailAST> _getTokens(DetailAST detailAST, int tokenType) {
+		List<DetailAST> detailASTs = getAllChildTokens(
+			detailAST, true, tokenType);
+
+		if (detailAST.getType() == tokenType) {
+			detailASTs.add(detailAST);
+		}
+
+		return detailASTs;
 	}
 
 	private boolean _isAssertion(DetailAST detailAST) {
@@ -241,9 +278,10 @@ public class SizeAssertionOrderCheck extends BaseCheck {
 
 		String methodName = methodNameDetailAST.getText();
 
-		if (methodName.equals("contains") || methodName.equals("length") ||
-			methodName.equals("size") || methodName.equals("toString") ||
-			methodName.startsWith("get") || methodName.startsWith("is")) {
+		if (methodName.equals("length") || methodName.equals("size") ||
+			methodName.equals("toString") ||
+			methodName.startsWith("contains") || methodName.startsWith("get") ||
+			methodName.startsWith("is")) {
 
 			return true;
 		}
@@ -265,8 +303,8 @@ public class SizeAssertionOrderCheck extends BaseCheck {
 		DetailAST detailAST, String variableName,
 		Set<String> elementVariableNames) {
 
-		List<DetailAST> identDetailASTs = getAllChildTokens(
-			detailAST, true, TokenTypes.IDENT);
+		List<DetailAST> identDetailASTs = _getTokens(
+			detailAST, TokenTypes.IDENT);
 
 		for (DetailAST identDetailAST : identDetailASTs) {
 			if (elementVariableNames.contains(identDetailAST.getText())) {
@@ -274,13 +312,14 @@ public class SizeAssertionOrderCheck extends BaseCheck {
 			}
 		}
 
-		List<DetailAST> methodCallDetailASTs = getAllChildTokens(
-			detailAST, true, TokenTypes.METHOD_CALL);
+		List<DetailAST> methodCallDetailASTs = _getTokens(
+			detailAST, TokenTypes.METHOD_CALL);
 
 		for (DetailAST methodCallDetailAST : methodCallDetailASTs) {
 			String methodName = getMethodName(methodCallDetailAST);
 
-			if (methodName.startsWith("get") &&
+			if ((methodName.startsWith("contains") ||
+				 methodName.startsWith("get")) &&
 				variableName.equals(
 					getClassOrVariableName(methodCallDetailAST))) {
 
@@ -288,8 +327,8 @@ public class SizeAssertionOrderCheck extends BaseCheck {
 			}
 		}
 
-		List<DetailAST> indexOpDetailASTs = getAllChildTokens(
-			detailAST, true, TokenTypes.INDEX_OP);
+		List<DetailAST> indexOpDetailASTs = _getTokens(
+			detailAST, TokenTypes.INDEX_OP);
 
 		for (DetailAST indexOpDetailAST : indexOpDetailASTs) {
 			DetailAST firstChildDetailAST = indexOpDetailAST.getFirstChild();
