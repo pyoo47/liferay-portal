@@ -235,4 +235,36 @@ definition {
 			value1 = "Test groovy script");
 	}
 
+	@priority = 5
+	test ViewPortalDeveloperFeatureFlags {
+		property test.liferay.virtual.instance = "false";
+		property test.run.type = "sequential";
+
+		ServerAdministration.openServerAdmin();
+
+		var script = '''
+			import com.liferay.portal.kernel.feature.flag.FeatureFlagManagerUtil;
+
+			out.println("LPD-78171=" + FeatureFlagManagerUtil.isEnabled("LPD-78171"));
+			out.println("LPD-107678=" + FeatureFlagManagerUtil.isEnabled("LPD-107678"));
+			out.println("LPD-116183=" + FeatureFlagManagerUtil.isEnabled("LPD-116183"));
+		''';
+
+		ServerAdministration.executeScript(
+			language = "Groovy",
+			script = ${script});
+
+		AssertTextEquals.assertPartialText(
+			locator1 = "ServerAdministrationScript#OUTPUT_FIELD",
+			value1 = "LPD-78171=true");
+
+		AssertTextEquals.assertPartialText(
+			locator1 = "ServerAdministrationScript#OUTPUT_FIELD",
+			value1 = "LPD-107678=true");
+
+		AssertTextEquals.assertPartialText(
+			locator1 = "ServerAdministrationScript#OUTPUT_FIELD",
+			value1 = "LPD-116183=true");
+	}
+
 }
