@@ -5857,6 +5857,11 @@ ${custom.upgrade.properties}</echo>
 					docker stats --no-stream
 				]]>
 			</execute>
+
+			<exec executable="/bin/bash" failonerror="false">
+				<arg value="-c" />
+				<arg value="echo '[DEV-ONLY] LRCI-8153 disk samples'; cat /tmp/lrci-8153-disk-samples.log" />
+			</exec>
 		</sequential>
 	</macrodef>
 
@@ -15545,6 +15550,30 @@ cluster.link.bind.addr["cluster-link-udp"]=127.0.0.1</echo>
 			<elseif>
 				<contains string="${data.archive.type}" substring="partition-large" />
 				<then>
+					<echo file="/tmp/lrci-8153-disk-sampler.sh">
+						<![CDATA[
+rm --force /tmp/lrci-8153-disk-samples.log
+
+for i in $(seq 1 320)
+do
+	c=$(docker ps --format '{{.Names}}' | grep '_mysql$' | head --lines=1)
+
+	echo "LRCI-8153-SAMPLE $(date +%s) agent_used_kb=$(df --output=used / | tail --lines=1 | tr --delete ' ') mysql_kb=$(docker exec $c du --summarize --block-size=1K /var/lib/mysql /tmp 2>/dev/null | tr '\t\n' '  ')" >> /tmp/lrci-8153-disk-samples.log
+
+	sleep 30
+done
+						]]>
+					</echo>
+
+					<exec executable="/bin/bash" spawn="true">
+						<arg value="/tmp/lrci-8153-disk-sampler.sh" />
+					</exec>
+
+					<exec executable="/bin/bash" failonerror="false">
+						<arg value="-c" />
+						<arg value="echo &quot;[DEV-ONLY] LRCI-8153-ARCHIVE-START $(date +%s) agent_used_kb=$(df --output=used / | tail --lines=1 | tr --delete ' ')&quot;" />
+					</exec>
+
 					<mirrors-get
 						dest="${liferay.home}"
 						src="http://files.liferay.com/mirrors/data-archive-portal-partition-large.zip"
@@ -15556,6 +15585,11 @@ cluster.link.bind.addr["cluster-link-udp"]=127.0.0.1</echo>
 					/>
 
 					<delete file="${liferay.home}/data-archive-portal-partition-large.zip" />
+
+					<exec executable="/bin/bash" failonerror="false">
+						<arg value="-c" />
+						<arg value="echo &quot;[DEV-ONLY] LRCI-8153-ARCHIVE-END $(date +%s) agent_used_kb=$(df --output=used / | tail --lines=1 | tr --delete ' ')&quot;" />
+					</exec>
 				</then>
 			</elseif>
 			<else>
@@ -15996,6 +16030,16 @@ cluster.link.bind.addr["cluster-link-udp"]=127.0.0.1</echo>
 					</elseif>
 				</if>
 
+				<if>
+					<contains string="${data.archive.type}" substring="partition-large" />
+					<then>
+						<exec executable="/bin/bash" failonerror="false">
+							<arg value="-c" />
+							<arg value="echo &quot;[DEV-ONLY] LRCI-8153-IMPORT-START $(date +%s)&quot;" />
+						</exec>
+					</then>
+				</if>
+
 				<execute>
 					<![CDATA[
 						docker cp ${import.database.sh.file.path} ${database.host}:/tmp/import-database.sh
@@ -16027,6 +16071,16 @@ cluster.link.bind.addr["cluster-link-udp"]=127.0.0.1</echo>
 							]]>
 						</execute>
 					</else>
+				</if>
+
+				<if>
+					<contains string="${data.archive.type}" substring="partition-large" />
+					<then>
+						<exec executable="/bin/bash" failonerror="false">
+							<arg value="-c" />
+							<arg value="echo &quot;[DEV-ONLY] LRCI-8153-IMPORT-END $(date +%s)&quot;; cat /tmp/lrci-8153-disk-samples.log; docker exec ${database.host} mysql --password=${database.password} --user=${database.username} --execute=&quot;select 'LRCI-8153-COUNTS', (select count(*) from information_schema.schemata where schema_name not in ('mysql', 'sys', 'information_schema', 'performance_schema')) schema_count, (select count(*) from information_schema.tables where table_schema not in ('mysql', 'sys', 'information_schema', 'performance_schema')) table_count, (select count(*) from information_schema.statistics where table_schema not in ('mysql', 'sys', 'information_schema', 'performance_schema')) index_column_count, (select coalesce(sum(table_rows), 0) from information_schema.tables where table_schema not in ('mysql', 'sys', 'information_schema', 'performance_schema')) approx_rows&quot;" />
+						</exec>
+					</then>
 				</if>
 			</then>
 			<else>
