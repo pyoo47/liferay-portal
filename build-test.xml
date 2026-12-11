@@ -16087,7 +16087,7 @@ done
 					<then>
 						<exec executable="/bin/bash" failonerror="true">
 							<arg value="-c" />
-							<arg value="set -o pipefail; unzip -p ${data.archive.zip.file} ${import.database.zip.entry} | sed -E 's/create database[^`]*`([^`]+)`/drop database if exists `\1`;\ncreate database if not exists `\1`/gI' | LC_ALL=C awk -f ${defer.secondary.keys.awk.file.path} | docker exec --interactive ${database.host} /bin/bash /tmp/import-database.sh" />
+							<arg value="set -o pipefail; UNZIP_DISABLE_ZIPBOMB_DETECTION=TRUE unzip -p ${data.archive.zip.file} ${import.database.zip.entry} | sed -E 's/create database[^`]*`([^`]+)`/drop database if exists `\1`;\ncreate database if not exists `\1`/gI' | LC_ALL=C awk -f ${defer.secondary.keys.awk.file.path} | docker exec --interactive ${database.host} /bin/bash /tmp/import-database.sh" />
 						</exec>
 
 						<delete file="${defer.secondary.keys.awk.file.path}" />
