@@ -6082,6 +6082,11 @@ ${custom.upgrade.properties}</echo>
 		<attribute name="process.name" />
 
 		<sequential>
+			<exec executable="/bin/bash" failonerror="false">
+				<arg value="-c" />
+				<arg value="echo '[DEV-ONLY] LRCI-8153-JSTACK-DIAG'; cat /tmp/lrci-8153-disk-samples.log; c=$(docker ps --format '{{.Names}}' | grep '_mysql$' | head --lines=1); docker exec $c mysql --password=${database.password} --user=${database.username} --execute='show full processlist; select * from sys.innodb_lock_waits\G' 2&gt;&amp;1 | cut --characters=1-400; echo '[DEV-ONLY] LRCI-8153-DMESG'; dmesg 2&gt;&amp;1 | grep --extended-regexp --ignore-case 'out of memory|oom|killed process|nfs:|hung_task|blocked for more than' | tail --lines=30; free --mega; df --human-readable /" />
+			</exec>
+
 			<execute>
 				<![CDATA[
 					jps > jps_output
@@ -15559,6 +15564,8 @@ do
 	c=$(docker ps --format '{{.Names}}' | grep '_mysql$' | head --lines=1)
 
 	echo "LRCI-8153-SAMPLE $(date +%s) agent_used_kb=$(df --output=used / | tail --lines=1 | tr --delete ' ') mysql_kb=$(docker exec $c du --summarize --block-size=1K /var/lib/mysql /tmp 2>/dev/null | tr '\t\n' '  ')" >> /tmp/lrci-8153-disk-samples.log
+
+	echo "LRCI-8153-MEM $(date +%s) $(awk '/^(MemTotal|MemAvailable|MemFree|Cached|Dirty|Writeback|SwapTotal|SwapFree):/{printf "%s%s ", $1, $2}' /proc/meminfo) load=$(cut --delimiter=' ' --fields=1-3 /proc/loadavg | tr ' ' ',') docker=$(docker stats --no-stream --format '{{.Name}}={{.MemUsage}}' | tr --delete ' ' | tr '\n' ' ')" >> /tmp/lrci-8153-disk-samples.log
 
 	sleep 30
 done
